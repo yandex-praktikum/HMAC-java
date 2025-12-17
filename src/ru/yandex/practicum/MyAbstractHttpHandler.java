@@ -4,6 +4,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public abstract class MyAbstractHttpHandler implements HttpHandler {
 
@@ -13,20 +15,33 @@ public abstract class MyAbstractHttpHandler implements HttpHandler {
         this.method = method;
     }
 
+
     @Override
     public void handle(HttpExchange exchange) throws IOException {
         if (!exchange.getRequestMethod().equals(method)) {
-            System.out.println("unknown method: " + exchange.getRequestMethod());
-            exchange.sendResponseHeaders(405, -1);
+            sendJsonError(exchange, 405, "method_not_allowed");
+            return;
         }
-        switch (exchange.getRequestMethod()) {
-            case "POST":
-                handlePost(exchange);
-                break;
-            default:
-                throw new RuntimeException("unknown method: " + exchange.getRequestMethod());
+
+        String ct = exchange.getRequestHeaders().getFirst("Content-Type");
+        if (ct == null || !ct.toLowerCase().startsWith("application/json")) {
+            sendJsonError(exchange, 415, "unsupported_media_type");
+            return;
         }
+
+        handlePost(exchange);
     }
 
+
     protected abstract void handlePost(HttpExchange exchange) throws IOException;
+
+    protected void sendJsonError(HttpExchange exchange, int code, String error) throws IOException {
+        byte[] body = ("{\"error\":\"" + error + "\"}").getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.sendResponseHeaders(code, body.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(body);
+        }
+    }
 }
+

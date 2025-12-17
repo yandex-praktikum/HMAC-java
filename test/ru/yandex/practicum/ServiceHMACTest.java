@@ -3,7 +3,9 @@ package ru.yandex.practicum;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.io.PrintWriter;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 
@@ -13,24 +15,58 @@ class ServiceHMACTest {
 
     static ConfigStorage.ConfigHMAC config;
     static ServiceHMAC service;
+
     @BeforeAll
     static void setup() throws NoSuchAlgorithmException, InvalidKeyException {
         config = new ConfigStorage.ConfigHMAC();
         config.setHmacAlg("HmacSHA256");
         config.setSecret("IkRvd24gdGhlIHJhYmJpdCBob2xlLiI=");
-        service = new ServiceHMAC(config, new PrintWriter(System.out, true));
+        service = new ServiceHMAC(config);
     }
 
     @Test
-    void sign() {
-        byte[] sign = service.sign("Hello, Practicum!".getBytes());
-        assertNotNull(sign);
-        String signStr = HelperBase64.encode(sign);
-        assertEquals("PuYy8fFTam6qb22PvLM6fEH2popsTH77/Hbuq145Sgg=", signStr);
+    void sign_matchesReferenceImplementation() throws Exception {
+        byte[] msg = "Hello, Practicum!".getBytes(StandardCharsets.UTF_8);
+
+
+        byte[] actual = service.sign(msg);
+        String actualB64Url = HelperBase64.encode(actual);
+
+
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(config.getSecretBytes(), "HmacSHA256"));
+        byte[] expected = mac.doFinal(msg);
+        String expectedB64Url = HelperBase64.encode(expected);
+
+        assertEquals(expectedB64Url, actualB64Url);
+        assertFalse(actualB64Url.contains("="));
+        assertFalse(actualB64Url.contains("+"));
+        assertFalse(actualB64Url.contains("/"));
     }
 
     @Test
-    void verify() {
-        assertTrue(service.verify("Hello, Practicum!".getBytes(), HelperBase64.decode("PuYy8fFTam6qb22PvLM6fEH2popsTH77/Hbuq145Sgg=")));
+    void verify_trueForValidSignature() {
+        byte[] msg = "Hello, Practicum!".getBytes(StandardCharsets.UTF_8);
+        byte[] sig = service.sign(msg);
+
+        assertTrue(service.verify(msg, sig));
+    }
+
+    @Test
+    void verify_falseForModifiedMessage() {
+        byte[] msg = "Hello, Practicum!".getBytes(StandardCharsets.UTF_8);
+        byte[] other = "Hello, Practicum!!".getBytes(StandardCharsets.UTF_8);
+        byte[] sig = service.sign(msg);
+
+        assertFalse(service.verify(other, sig));
+    }
+
+    @Test
+    void verify_falseForModifiedSignature() {
+        byte[] msg = "Hello, Practicum!".getBytes(StandardCharsets.UTF_8);
+        byte[] sig = service.sign(msg);
+        sig[0] ^= 0x01;
+
+        assertFalse(service.verify(msg, sig));
     }
 }

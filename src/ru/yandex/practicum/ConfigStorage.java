@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 public class ConfigStorage {
 
@@ -43,12 +44,12 @@ public class ConfigStorage {
             this.hmacAlg = hmacAlg;
         }
 
-        public String getSecret() {
-            return secret;
-        }
-
         public void setSecret(String secret) {
             this.secret = secret;
+        }
+
+        public byte[] getSecretBytes() {
+            return Base64.getDecoder().decode(secret);
         }
 
         public Integer getMaxMsgSizeBytes() {
@@ -68,7 +69,7 @@ public class ConfigStorage {
         }
     }
 
-    public class ConfigHMACTypeToken  extends TypeToken<ConfigHMAC> {
+    public static class ConfigHMACTypeToken extends TypeToken<ConfigHMAC> {
     }
 }
 
