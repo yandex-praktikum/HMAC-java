@@ -1,20 +1,25 @@
-package ru.yandex.practicum;
+package ru.yandex.practicum.controller;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import com.sun.net.httpserver.HttpExchange;
+import ru.yandex.practicum.ConfigStorage;
+import ru.yandex.practicum.HelperBase64;
+import ru.yandex.practicum.dto.VerifyRequest;
+import ru.yandex.practicum.dto.VerifyResponse;
+import ru.yandex.practicum.service.ServiceHMAC;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
-public class HanderSignHMAC extends MyAbstractHttpHandler {
+public class HanderVerifyHMAC extends MyAbstractHttpHandler {
 
     private final ServiceHMAC service;
     private final ConfigStorage.ConfigHMAC config;
     private final PrintWriter log;
 
-    public HanderSignHMAC(ServiceHMAC service, ConfigStorage.ConfigHMAC config, PrintWriter log) {
+    public HanderVerifyHMAC(ServiceHMAC service, ConfigStorage.ConfigHMAC config, PrintWriter log) {
         super("POST");
         this.service = service;
         this.config = config;
@@ -31,28 +36,45 @@ public class HanderSignHMAC extends MyAbstractHttpHandler {
                     .setPrettyPrinting()
                     .create();
 
-            SignRequest request = gson.fromJson(
+            VerifyRequest request = gson.fromJson(
                     new InputStreamReader(requestBody, StandardCharsets.UTF_8),
-                    SignRequest.class
+                    VerifyRequest.class
             );
 
-            if (request == null || request.msg == null || request.msg.isBlank()) {
+            if (request == null || request.getMsg() == null || request.getMsg().isBlank()) {
                 sendJsonError(exchange, 400, "invalid_msg");
                 return;
             }
+            if (request.getSignature() == null || request.getSignature().isBlank()) {
+                sendJsonError(exchange, 400, "invalid_signature_format");
+                return;
+            }
 
-            byte[] msgBytes = request.msg.getBytes(StandardCharsets.UTF_8);
+            byte[] msgBytes = request.getMsg().getBytes(StandardCharsets.UTF_8);
             if (msgBytes.length > config.getMaxMsgSizeBytes()) {
                 sendJsonError(exchange, 413, "payload_too_large");
                 return;
             }
 
-            byte[] sign = service.sign(msgBytes);
+            byte[] sigBytes;
+            try {
+                sigBytes = HelperBase64.decode(request.getSignature());
+            } catch (IllegalArgumentException e) {
+                sendJsonError(exchange, 400, "invalid_signature_format");
+                return;
+            }
 
-            SignResponse response = new SignResponse();
-            response.signature = HelperBase64.encode(sign);
+            boolean ok = service.verify(msgBytes, sigBytes);
 
-            log.println(String.format("signed %s, result %s", request.msg, response.signature));
+            VerifyResponse response = new VerifyResponse();
+            response.setOk(ok);
+
+            log.printf(
+                    "verify: msgLen=%d, sigLen=%d, result=%b%n",
+                    request.getMsg().length(),
+                    request.getSignature().length(),
+                    ok
+            );
 
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             exchange.sendResponseHeaders(200, 0);
@@ -70,13 +92,6 @@ public class HanderSignHMAC extends MyAbstractHttpHandler {
             exchange.getResponseBody().close();
         }
     }
-
-    public static class SignRequest {
-        public String msg;
-    }
-
-    public static class SignResponse {
-        public String signature;
-    }
 }
+
 

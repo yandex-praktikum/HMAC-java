@@ -2,6 +2,7 @@ package ru.yandex.practicum;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ru.yandex.practicum.service.ServiceHMAC;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -28,10 +29,8 @@ class ServiceHMACTest {
     void sign_matchesReferenceImplementation() throws Exception {
         byte[] msg = "Hello, Practicum!".getBytes(StandardCharsets.UTF_8);
 
-
         byte[] actual = service.sign(msg);
         String actualB64Url = HelperBase64.encode(actual);
-
 
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(config.getSecretBytes(), "HmacSHA256"));
@@ -68,5 +67,23 @@ class ServiceHMACTest {
         sig[0] ^= 0x01;
 
         assertFalse(service.verify(msg, sig));
+    }
+
+    @Test
+    void sign_throwsOnEmptyMsg() {
+        byte[] msg = new byte[0];
+        assertThrows(IllegalArgumentException.class, () -> service.sign(msg));
+    }
+
+    @Test
+    void sign_throwsOnNullMsg() {
+        assertThrows(IllegalArgumentException.class, () -> service.sign(null));
+    }
+
+    @Test
+    void sign_throwsOnTooLargeMsg() {
+        int max = config.getMaxMsgSizeBytes();
+        byte[] msg = new byte[max + 1];
+        assertThrows(IllegalArgumentException.class, () -> service.sign(msg));
     }
 }

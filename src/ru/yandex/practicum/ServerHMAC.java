@@ -1,6 +1,9 @@
 package ru.yandex.practicum;
 
 import com.sun.net.httpserver.HttpServer;
+import ru.yandex.practicum.controller.HanderSignHMAC;
+import ru.yandex.practicum.controller.HanderVerifyHMAC;
+import ru.yandex.practicum.service.ServiceHMAC;
 
 import java.io.FileOutputStream;
 import java.io.IOException;

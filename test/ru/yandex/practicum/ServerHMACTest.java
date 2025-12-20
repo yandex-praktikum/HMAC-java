@@ -6,6 +6,9 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ru.yandex.practicum.controller.HanderSignHMAC;
+import ru.yandex.practicum.controller.HanderVerifyHMAC;
+import ru.yandex.practicum.service.ServiceHMAC;
 
 import java.io.OutputStream;
 import java.io.PrintWriter;
@@ -30,7 +33,7 @@ class ServerHMACTest {
     static void startServer() throws Exception {
         ConfigStorage.ConfigHMAC config = new ConfigStorage.ConfigHMAC();
         config.setHmacAlg("HmacSHA256");
-        config.setSecret("c2VjcmV0"); // base64("secret")
+        config.setSecret("c2VjcmV0");
         config.setListenPort(0);
         config.setMaxMsgSizeBytes(1048576);
 
